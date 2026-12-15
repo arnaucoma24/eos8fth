@@ -16,30 +16,24 @@ class FeaturesGeneration:
     def get_fingerprints(self, df, model, fp_name, split, numpy_folder):
 
         smiles_list = df['SMILES_stand'].to_list()
-        
-        not_found = []
-        for smi in smiles_list:
-            try: 
+
+        # Rows whose features cannot be computed are left out of the matrix and
+        # reported, so that their predictions stay empty instead of being made
+        # from features imputed from the rest of the batch.
+        failed = []
+        for i, smi in enumerate(smiles_list):
+            try:
                 m = Chem.MolFromSmiles(smi)
-            
                 can_smi = Chem.MolToSmiles(m, True)
                 fp = fpFunc_dict[fp_name](m)
                 bit_array = np.asarray(fp)
                 self.fingerprints.append(bit_array)
-            except:
-                not_found.append(smi)
-                
-                if fp_name == 'tpatf':
-                    add = [np.nan for i in range(self.fingerprints[0].shape[1])]
-                elif fp_name == 'rdkDes':
-                    add = [np.nan for i in range(len(self.fingerprints[0]))]
-                else:
-                    add = [np.nan for i in range(len(self.fingerprints[0]))]
-                tpatf_arr = np.array(add, dtype=np.float32)
-                self.fingerprints.append(tpatf_arr) 
-                
-                pass
-        
+            except Exception:
+                failed.append(i)
+
+        if not self.fingerprints:
+            return None, failed
+
         if fp_name == 'rdkDes':
             X = np.array(self.fingerprints)
             ndf = pd.DataFrame.from_records(X)
@@ -72,4 +66,4 @@ class FeaturesGeneration:
 #        Y = np.vstack(Y).astype(np.float32)
         final_array = X #np.concatenate((X, Y), axis=1)
         self.fingerprints = []
-        return final_array
+        return final_array, failed
