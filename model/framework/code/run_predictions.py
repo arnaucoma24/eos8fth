@@ -24,9 +24,9 @@ def standardize(temp_dir, csv_file):
         stand_smi = sd.preprocess_smi(smiles[i])
         smiles_standard.append(stand_smi)
     df.insert(1, 'SMILES_stand', smiles_standard)
-    df['SMILES_stand'].replace('', np.nan, inplace=True)
-    df.dropna(subset=['SMILES_stand'], inplace=True)
-    df.reset_index(drop=True, inplace=True)
+    # Keep molecules that fail standardization: their features fail later and
+    # their predictions are left empty, so output rows stay aligned with input rows.
+    df['SMILES_stand'] = df['SMILES_stand'].replace('', np.nan)
     df.to_csv(temp_dir+'/'+'temp_file_stand.csv', index=False)
     return df
 # Features generation
@@ -90,14 +90,18 @@ def get_predictions(temp_dir, results, csv_file):
         df = pd.read_csv(temp_dir+'/'+'temp_file_stand.csv')
 
         for fp, fp_name in zip(fpnames, exact_fpnames):
-            data = features_dictn[m][fp]
-            X_true= data
+            X_true, failed = features_dictn[m][fp]
             models_tuned_dir = os.path.join(model_path,"..","..", "checkpoints/models_tuned_best/")
             pickle_filename = '{}-{}-balanced_randomsplit7_70_15_15.pkl'.format(fp_name, m)
             pickle_path = os.path.join(models_tuned_dir, pickle_filename)
-            
-            model = pickle.load(open(pickle_path, 'rb'))
-            y_pred = model.predict_proba(X_true)[:,1]
+
+            # A row whose features failed gets NaN, which makes its consensus NaN
+            # and its output cell empty.
+            y_pred = np.full(len(df), np.nan)
+            if X_true is not None:
+                model = pickle.load(open(pickle_path, 'rb'))
+                ok = np.setdiff1d(np.arange(len(df)), failed)
+                y_pred[ok] = model.predict_proba(X_true)[:,1]
             predictions.append(y_pred)
         
         df.insert(len(df.columns), 'fingerprint', predictions[0])
