@@ -50,7 +50,7 @@ _10 of 11 columns are shown_
 - **Apptainer**: [https://models-sif.s3.eu-north-1.amazonaws.com/eos8fth_v1.sif](https://models-sif.s3.eu-north-1.amazonaws.com/eos8fth_v1.sif)
 
 ### Resource Consumption
-- **Model Size (Mb):** `244`
+- **Model Size (Mb):** `245`
 - **Environment Size (Mb):** `1165`
 - **Image Size (Mb):** `475.34`
 
